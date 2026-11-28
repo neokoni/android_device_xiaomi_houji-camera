@@ -1,0 +1,100 @@
+diff --git a/smali_classes2/l4/t.smali b/smali_classes2/l4/t.smali
+--- a/smali_classes2/l4/t.smali
++++ b/smali_classes2/l4/t.smali
+@@ -252,6 +252,18 @@
+ 
+     :goto_1
+     :try_start_0
++    # Correct the DNG geometry for known uncompressed RAW16 streams.
++    if-nez v31, :houji_create_dng
++
++    move/from16 v4, v27
++
++    move/from16 v5, v28
++
++    invoke-static {v0, v1, v4, v5}, Lcom/android/camera/compat/HoujiRaw;->characteristics(Landroid/hardware/camera2/CameraCharacteristics;[BII)Landroid/hardware/camera2/CameraCharacteristics;
++
++    move-result-object v0
++
++    :houji_create_dng
+     new-instance v10, Landroid/hardware/camera2/DngCreator;
+ 
+     invoke-direct {v10, v0, v2}, Landroid/hardware/camera2/DngCreator;-><init>(Landroid/hardware/camera2/CameraCharacteristics;Landroid/hardware/camera2/CaptureResult;)V
+diff --git a/smali_classes2/com/android/camera/compat/HoujiRaw.smali b/smali_classes2/com/android/camera/compat/HoujiRaw.smali
+new file mode 100644
+--- /dev/null
++++ b/smali_classes2/com/android/camera/compat/HoujiRaw.smali
+@@ -0,0 +1,73 @@
++.class public final Lcom/android/camera/compat/HoujiRaw;
++.super Ljava/lang/Object;
++
++# DngCreator requires the frame to match the pixel array or the pre-correction
++# area. The houji HAL advertises binned geometry for the telephoto RAW16
++# crop and the full-resolution main RAW16 stream.
++.method public static characteristics(Landroid/hardware/camera2/CameraCharacteristics;[BII)Landroid/hardware/camera2/CameraCharacteristics;
++    .locals 5
++
++    const/16 v0, 0xcb0  # 3248, telephoto crop
++    if-ne p2, v0, :main_full
++    const/16 v0, 0x990  # 2448
++    if-ne p3, v0, :unchanged
++    const/16 v3, 0xff0  # expected telephoto array width: 4080
++    goto :check_buffer
++
++    :main_full
++    const/16 v0, 0x2000  # 8192, full-resolution main
++    if-ne p2, v0, :unchanged
++    const/16 v0, 0x1800  # 6144
++    if-ne p3, v0, :unchanged
++    const/16 v3, 0x1000  # expected main array width: 4096
++
++    :check_buffer
++    if-eqz p1, :unchanged
++
++    array-length v0, p1
++    mul-int v1, p2, p3
++    mul-int/lit8 v1, v1, 0x2
++    if-ne v0, v1, :unchanged
++
++    sget-object v0, Landroid/hardware/camera2/CameraCharacteristics;->SENSOR_INFO_PIXEL_ARRAY_SIZE:Landroid/hardware/camera2/CameraCharacteristics$Key;
++    invoke-virtual {p0, v0}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
++    move-result-object v1
++    check-cast v1, Landroid/util/Size;
++    if-eqz v1, :unchanged
++
++    # Check the sensor's binned geometry before applying the workaround.
++    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
++    move-result v2
++    if-ne v2, v3, :unchanged
++
++    invoke-virtual {v1}, Landroid/util/Size;->getHeight()I
++    move-result v2
++    const/16 v3, 0xc00  # 3072
++    if-ne v2, v3, :unchanged
++
++    # Preserve capture result, CFA and calibration data. Change only a private
++    # copy of the geometry used by this DngCreator, never the shared HAL data.
++    invoke-virtual {p0}, Landroid/hardware/camera2/CameraCharacteristics;->getNativeCopy()Landroid/hardware/camera2/impl/CameraMetadataNative;
++    move-result-object v1
++
++    new-instance v2, Landroid/util/Size;
++    invoke-direct {v2, p2, p3}, Landroid/util/Size;-><init>(II)V
++    invoke-virtual {v1, v0, v2}, Landroid/hardware/camera2/impl/CameraMetadataNative;->set(Landroid/hardware/camera2/CameraCharacteristics$Key;Ljava/lang/Object;)V
++
++    const/4 v4, 0x0
++    new-instance v2, Landroid/graphics/Rect;
++    invoke-direct {v2, v4, v4, p2, p3}, Landroid/graphics/Rect;-><init>(IIII)V
++
++    sget-object v0, Landroid/hardware/camera2/CameraCharacteristics;->SENSOR_INFO_ACTIVE_ARRAY_SIZE:Landroid/hardware/camera2/CameraCharacteristics$Key;
++    invoke-virtual {v1, v0, v2}, Landroid/hardware/camera2/impl/CameraMetadataNative;->set(Landroid/hardware/camera2/CameraCharacteristics$Key;Ljava/lang/Object;)V
++
++    sget-object v0, Landroid/hardware/camera2/CameraCharacteristics;->SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE:Landroid/hardware/camera2/CameraCharacteristics$Key;
++    invoke-virtual {v1, v0, v2}, Landroid/hardware/camera2/impl/CameraMetadataNative;->set(Landroid/hardware/camera2/CameraCharacteristics$Key;Ljava/lang/Object;)V
++
++    new-instance v0, Landroid/hardware/camera2/CameraCharacteristics;
++    invoke-direct {v0, v1}, Landroid/hardware/camera2/CameraCharacteristics;-><init>(Landroid/hardware/camera2/impl/CameraMetadataNative;)V
++    return-object v0
++
++    :unchanged
++    return-object p0
++.end method
