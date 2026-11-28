@@ -4,6 +4,11 @@ HOUJI_CAMERA_PATH := device/xiaomi/houji-camera
 
 $(call inherit-product, vendor/xiaomi/houji-camera/houji-camera-vendor.mk)
 
+PRODUCT_PACKAGES += \
+    houji-camera-provider-init \
+    libhouji_camera_adapter \
+    vendor.qti.camera.provider-service_64_houji_camera
+
 PRODUCT_COPY_FILES += \
     $(HOUJI_CAMERA_PATH)/configs/miuicamera-sysconfig.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/sysconfig/miuicamera-sysconfig.xml \
     $(HOUJI_CAMERA_PATH)/configs/privapp-permissions-miuicamera.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/privapp-permissions-miuicamera.xml \

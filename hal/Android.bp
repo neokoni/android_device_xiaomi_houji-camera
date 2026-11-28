@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libhouji_camera_adapter",
+    device_specific: true,
+    compile_multilib: "64",
+    srcs: ["static_metadata.cpp"],
+    header_libs: ["libhardware_headers"],
+    shared_libs: ["libcamera_metadata", "libdl", "liblog"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}
+
+prebuilt_etc {
+    name: "houji-camera-provider-init",
+    device_specific: true,
+    src: "zz-houji-camera-provider.rc",
+    filename_from_src: true,
+    relative_install_path: "init",
+}

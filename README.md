@@ -11,7 +11,8 @@ This generates `vendor/xiaomi/houji-camera`. The houji product picks up the
 camera when both trees are present. The APK fixups target MiuiCamera
 6.4.000430.0 from OS3.0.307.0.WNCCNXM and check the stock APK hash before
 patching. The extraction uses the stock camera APK, the houji feature
-profile and four app-side libraries, listed in `proprietary-files.txt`.
+profile, four app-side libraries, and the provider executable, listed in
+`proprietary-files.txt`.
 The existing device camera HAL remains in place.
 
 The optional camera product also installs `product/etc/media_codecs_c2.xml`.
@@ -35,8 +36,10 @@ the HAL's advertised metadata stay intact.
 See also the device-specific RAW analysis in the
 [houji MiuiCamera port](https://github.com/spundone/houji-miuicamera-port/blob/main/docs/how-it-works.md).
 
-Ultra RAW uses a second pass through Xiaomi's offline system camera.
-The `cameraserver/` extension handles RAW16 streams that are advertised in
-its Xiaomi stream table. It requires the `supportsPrivateRaw16StreamExt`
-hook in `frameworks/av`, which is disabled unless enabled by the device. It is only
-consulted for privileged clients and installs no global stream override.
+Ultra RAW uses a second pass through Xiaomi's offline system cameras. The
+device adapter in `hal/` copies their vendor-advertised RAW16 output sizes
+into the standard static stream table. Extraction adds the adapter dependency
+to a separate copy of the stock provider executable. The optional init service
+uses that copy, leaving the stock file, HAL and capture pipeline in place.
+No AOSP camera framework patch or additional SELinux access is needed.
+Check the CamX metadata conversion ABI when updating firmware.

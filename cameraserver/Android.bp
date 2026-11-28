@@ -1,8 +1,0 @@
-// SPDX-License-Identifier: Apache-2.0
-
-cc_library_static {
-    name: "libcameraservice_houji_camera_ext",
-    srcs: ["private_raw16.cpp"],
-    shared_libs: ["libcamera_client", "liblog", "libutils"],
-    cflags: ["-Wall", "-Wextra", "-Werror"],
-}
