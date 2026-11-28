@@ -1,0 +1,24 @@
+# Xiaomi 14 camera
+
+Place this tree at `device/xiaomi/houji-camera` in the Android checkout.
+Run the extraction from that directory with the unpacked stock firmware:
+
+```sh
+./extract-files.py ~/Downloads/houji-ota_full-OS3.0.307.0.WNCCNXM-user-16.0-8f4e9f2429/
+```
+
+This generates `vendor/xiaomi/houji-camera`. The houji product picks up the
+camera when both trees are present. The APK fixups target MiuiCamera
+6.4.000430.0 from OS3.0.307.0.WNCCNXM and check the stock APK hash before
+patching. The extraction uses the stock camera APK, the houji feature
+profile and four app-side libraries, listed in `proprietary-files.txt`.
+The existing device camera HAL remains in place.
+
+The app uses Android runtime permissions on AOSP. It only attempts the
+HyperOS LUT-storage probe if the MiSys service exists. The MIVI background
+service delivers the final image to the camera app; the app's own SELinux
+domain grants it access to the camera services. The standalone HyperOS
+MiSys service and its vendor storage access are not part of this port.
+The app remains a privileged app with Android's standard
+`privapp_data_file` label, which is needed for Xiaomi's downloadable
+camera modules.

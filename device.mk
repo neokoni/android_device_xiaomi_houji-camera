@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+HOUJI_CAMERA_PATH := device/xiaomi/houji-camera
+
+$(call inherit-product, vendor/xiaomi/houji-camera/houji-camera-vendor.mk)
+
+PRODUCT_COPY_FILES += \
+    $(HOUJI_CAMERA_PATH)/configs/miuicamera-sysconfig.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/sysconfig/miuicamera-sysconfig.xml \
+    $(HOUJI_CAMERA_PATH)/configs/privapp-permissions-miuicamera.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/privapp-permissions-miuicamera.xml \
+    $(HOUJI_CAMERA_PATH)/configs/public.libraries-xiaomi.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries-xiaomi.txt
+
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.miui.notch=1 \
+    ro.miui.ui.version.code=816 \
+    ro.miui.ui.version.name=V816 \
+    ro.product.mod_device=houji
+
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.hardware.camera=xiaomi \
+    vendor.camera.support.mivi=true \
+    persist.vendor.camera.privapp.list=com.android.camera

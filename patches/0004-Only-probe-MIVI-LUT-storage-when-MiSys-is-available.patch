@@ -1,0 +1,17 @@
+diff --git a/smali/A/A0.smali b/smali/A/A0.smali
+--- a/smali/A/A0.smali
++++ b/smali/A/A0.smali
+@@ -58,6 +58,13 @@
+     const/4 v1, 0x0
+ 
+     if-nez p0, :cond_1
++
++    # The vendor LUT probe is only meaningful on systems with MiSys.
++    invoke-static {}, LTa/a;->f()V
++
++    sget-object p0, LTa/a;->a:LGj/a;
++
++    if-eqz p0, :cond_1
+ 
+     sget-boolean p0, Lk6/c;->a:Z
+ 
