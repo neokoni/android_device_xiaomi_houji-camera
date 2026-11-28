@@ -30,3 +30,9 @@ copy of the metadata passed to DngCreator. The frame, capture result and
 the HAL's advertised metadata stay intact.
 See also the device-specific RAW analysis in the
 [houji MiuiCamera port](https://github.com/spundone/houji-miuicamera-port/blob/main/docs/how-it-works.md).
+
+Ultra RAW uses a second pass through Xiaomi's offline system camera.
+The `cameraserver/` extension handles RAW16 streams that are advertised in
+its Xiaomi stream table. It requires the `supportsPrivateRaw16StreamExt`
+hook in `frameworks/av`, which is disabled unless enabled by the device. It is only
+consulted for privileged clients and installs no global stream override.
