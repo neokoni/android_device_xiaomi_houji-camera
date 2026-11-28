@@ -14,6 +14,10 @@ patching. The extraction uses the stock camera APK, the houji feature
 profile and four app-side libraries, listed in `proprietary-files.txt`.
 The existing device camera HAL remains in place.
 
+The optional camera product also installs `product/etc/media_codecs_c2.xml`.
+It restores the Qualcomm Dolby Vision encoder entry from the houji firmware
+without replacing the existing vendor codec configuration or libraries.
+
 The app uses Android runtime permissions on AOSP. It only attempts the
 HyperOS LUT-storage probe if the MiSys service exists. The MIVI background
 service delivers the final image to the camera app; the app's own SELinux

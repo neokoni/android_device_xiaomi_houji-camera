@@ -7,7 +7,8 @@ $(call inherit-product, vendor/xiaomi/houji-camera/houji-camera-vendor.mk)
 PRODUCT_COPY_FILES += \
     $(HOUJI_CAMERA_PATH)/configs/miuicamera-sysconfig.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/sysconfig/miuicamera-sysconfig.xml \
     $(HOUJI_CAMERA_PATH)/configs/privapp-permissions-miuicamera.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/privapp-permissions-miuicamera.xml \
-    $(HOUJI_CAMERA_PATH)/configs/public.libraries-xiaomi.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries-xiaomi.txt
+    $(HOUJI_CAMERA_PATH)/configs/public.libraries-xiaomi.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries-xiaomi.txt \
+    $(HOUJI_CAMERA_PATH)/configs/media_codecs_c2.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/media_codecs_c2.xml
 
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.miui.notch=1 \
