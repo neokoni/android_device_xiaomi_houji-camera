@@ -8,11 +8,11 @@ Run the extraction from that directory with the unpacked stock firmware:
 ```
 
 This generates `vendor/xiaomi/houji-camera`. The houji product picks up the
-camera when both trees are present. The APK fixups target MiuiCamera
-6.4.000430.0 from OS3.0.307.0.WNCCNXM and check the stock APK hash before
-patching. The extraction uses the stock camera APK, the houji feature
-profile, four app-side libraries, and the provider executable, listed in
-`proprietary-files.txt`.
+camera when both trees are present. The APK fixups were tested with MiuiCamera
+6.4.000430.0 from OS3.0.307.0.WNCCNXM. When updating firmware, verify that
+the APK patches still apply. The extraction uses the stock camera APK, the
+houji feature profile, four app-side libraries, and the provider executable,
+listed in `proprietary-files.txt`.
 The existing device camera HAL remains in place.
 
 The optional camera product also installs `product/etc/media_codecs_c2.xml`.
