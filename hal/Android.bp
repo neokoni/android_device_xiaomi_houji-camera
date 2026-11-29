@@ -6,7 +6,7 @@ cc_library_shared {
     compile_multilib: "64",
     srcs: ["static_metadata.cpp"],
     header_libs: ["libhardware_headers"],
-    shared_libs: ["libcamera_metadata", "libdl", "liblog"],
+    shared_libs: ["libcamera_metadata", "liblog"],
     cflags: ["-Wall", "-Wextra", "-Werror"],
 }
 

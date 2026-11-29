@@ -15,6 +15,7 @@ module = ExtractUtilsModule(
     'houji-camera',
     'xiaomi',
     namespace_imports=[
+        'device/xiaomi/houji',
         'vendor/xiaomi/houji',
         'vendor/xiaomi/sm8650-common',
     ],
@@ -25,7 +26,8 @@ module = ExtractUtilsModule(
         'system/lib64/libmicampostproc_client.so': blob_fixup()
         .remove_needed('libhidltransport.so'),
         'odm/bin/hw/houji-camera/vendor.qti.camera.provider-service_64': blob_fixup()
-        .add_needed('libhouji_camera_adapter.so'),
+        .add_needed('libhouji_camera_adapter.so')
+        .add_needed('libhouji_camera_shim.so'),
     },
     lib_fixups={
         'vendor.xiaomi.hardware.campostproc@1.0': system_campostproc,

@@ -5,22 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
-#include <dlfcn.h>
 #include <hardware/camera_common.h>
 #include <log/log.h>
 #include <memory>
 #include <system/camera_metadata.h>
 #include <vector>
-
-namespace aidl::android::hardware::camera::device {
-class CameraMetadata;
-}
-
-namespace android::hardware::camera::device::implementation {
-
-using AidlMetadata = aidl::android::hardware::camera::device::CameraMetadata;
-__attribute__((visibility("default")))
-void convertToAidl(const camera_metadata_t* metadata, AidlMetadata* output);
 
 namespace {
 
@@ -30,25 +19,6 @@ constexpr int32_t kOutput = ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPU
 constexpr size_t kStreamFields = 4;
 using Stream = std::array<int32_t, kStreamFields>;
 using Metadata = std::unique_ptr<camera_metadata_t, decltype(&free_camera_metadata)>;
-using Convert = decltype(&convertToAidl);
-
-constexpr char kConvertSymbol[] =
-    "_ZN7android8hardware6camera6device14implementation13convertToAidlEPK15"
-    "camera_metadataPN4aidl7android8hardware6camera6device14CameraMetadataE";
-
-Convert stockConvert() {
-    static const Convert convert = [] {
-        // CamX is already in the provider's link map. Do not load a second copy.
-        void* handle = dlopen("camx.device-impl.so", RTLD_NOW | RTLD_NOLOAD);
-        void* symbol = handle ? dlsym(handle, kConvertSymbol) : nullptr;
-        if (handle) dlclose(handle);
-        if (!symbol || symbol == reinterpret_cast<void*>(&convertToAidl)) {
-            symbol = dlsym(RTLD_NEXT, kConvertSymbol);
-        }
-        return reinterpret_cast<Convert>(symbol);
-    }();
-    return convert;
-}
 
 bool readVendorTags(const camera_metadata_t* source, uint32_t* role, uint32_t* streams) {
     const size_t count = get_camera_metadata_entry_count(source);
@@ -136,14 +106,7 @@ Metadata normalize(const camera_metadata_t* source) {
 
 }  // namespace
 
-void convertToAidl(const camera_metadata_t* metadata, AidlMetadata* output) {
-    const auto convert = stockConvert();
-    if (!convert || convert == &convertToAidl) {
-        ALOGE("Cannot locate original CamX metadata converter");
-        return;
-    }
-    auto normalized = normalize(metadata);
-    convert(normalized ? normalized.get() : metadata, output);
+extern "C" __attribute__((visibility("default")))
+camera_metadata_t* houjiAdaptOfflineRawMetadata(const camera_metadata_t* metadata) {
+    return normalize(metadata).release();
 }
-
-}  // namespace android::hardware::camera::device::implementation
