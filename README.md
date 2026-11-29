@@ -37,8 +37,11 @@ See also the device-specific RAW analysis in the
 [houji MiuiCamera port](https://github.com/spundone/houji-miuicamera-port/blob/main/docs/how-it-works.md).
 
 Ultra RAW uses a second pass through Xiaomi's offline system cameras. The
-adapter in `hal/` publishes their stock RAW16 output sizes. Both providers
+adapter in `hal/` publishes their stock RAW16 output sizes. On the rear SAT
+camera it also exposes the private preview sizes listed by the stock zoom map.
+This keeps the navigation preview at its requested size when zooming past 20×.
+Both providers
 load houji's camera shim for 60 fps recording. Only the optional provider
-loads the Ultra RAW adapter.
+loads this adapter.
 No AOSP camera framework patch or additional SELinux access is needed.
 Check the CamX metadata conversion ABI when updating firmware.

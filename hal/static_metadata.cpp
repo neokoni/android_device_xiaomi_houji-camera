@@ -13,6 +13,7 @@
 
 namespace {
 
+constexpr int32_t kSatCameraRole = 60;
 constexpr int32_t kOfflineCameraRole = 108;
 constexpr uint32_t kStreamTag = ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS;
 constexpr int32_t kOutput = ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT;
@@ -20,58 +21,65 @@ constexpr size_t kStreamFields = 4;
 using Stream = std::array<int32_t, kStreamFields>;
 using Metadata = std::unique_ptr<camera_metadata_t, decltype(&free_camera_metadata)>;
 
-bool readVendorTags(const camera_metadata_t* source, uint32_t* role, uint32_t* streams) {
+camera_metadata_ro_entry_t vendorEntry(const camera_metadata_t* source, const char* section,
+                                       const char* name) {
     const size_t count = get_camera_metadata_entry_count(source);
     for (size_t i = 0; i < count; ++i) {
         camera_metadata_ro_entry_t entry{};
-        if (get_camera_metadata_ro_entry(source, i, &entry) || entry.tag < static_cast<uint32_t>(VENDOR_SECTION_START) ||
-            entry.type != TYPE_INT32) continue;
-        const char* section = get_local_camera_metadata_section_name(entry.tag, source);
-        const char* name = get_local_camera_metadata_tag_name(entry.tag, source);
-        if (!section || !name) continue;
-        if (!strcmp(section, "com.xiaomi.cameraid.role") && !strcmp(name, "cameraId")) {
-            *role = entry.tag;
-        } else if (!strcmp(section, "xiaomi.scaler") &&
-                   !strcmp(name, "availableStreamConfigurations")) {
-            *streams = entry.tag;
-        }
+        if (get_camera_metadata_ro_entry(source, i, &entry) ||
+            entry.tag < static_cast<uint32_t>(VENDOR_SECTION_START)) continue;
+        const char* sectionName = get_local_camera_metadata_section_name(entry.tag, source);
+        if (!sectionName || strcmp(section, sectionName)) continue;
+        const char* tagName = get_local_camera_metadata_tag_name(entry.tag, source);
+        if (tagName && !strcmp(name, tagName)) return entry;
     }
-    return *role != 0 && *streams != 0;
+    return {};
 }
 
 Metadata normalize(const camera_metadata_t* source) {
     Metadata result(nullptr, free_camera_metadata);
     if (!source || validate_camera_metadata_structure(source, nullptr) != 0) return result;
 
-    camera_metadata_ro_entry_t capabilities{};
-    if (find_camera_metadata_ro_entry(source, ANDROID_REQUEST_AVAILABLE_CAPABILITIES, &capabilities) ||
-        capabilities.type != TYPE_BYTE || capabilities.count == 0 ||
-        std::find(capabilities.data.u8, capabilities.data.u8 + capabilities.count,
-                  ANDROID_REQUEST_AVAILABLE_CAPABILITIES_SYSTEM_CAMERA) ==
-            capabilities.data.u8 + capabilities.count) {
-        return result;
-    }
+    camera_metadata_ro_entry_t scaler{}, caps{};
+    if (find_camera_metadata_ro_entry(source, kStreamTag, &scaler) ||
+        scaler.type != TYPE_INT32 || scaler.count % kStreamFields ||
+        find_camera_metadata_ro_entry(source, ANDROID_REQUEST_AVAILABLE_CAPABILITIES, &caps) ||
+        caps.type != TYPE_BYTE || !caps.count) return result;
+    const auto has = [&caps](uint8_t cap) {
+        return std::find(caps.data.u8, caps.data.u8 + caps.count, cap) != caps.data.u8 + caps.count;
+    };
+    const auto role = vendorEntry(source, "com.xiaomi.cameraid.role", "cameraId");
+    if (role.type != TYPE_INT32 || role.count != 1) return result;
 
-    uint32_t roleTag = 0;
-    uint32_t vendorStreamTag = 0;
-    if (!readVendorTags(source, &roleTag, &vendorStreamTag)) return result;
-
-    camera_metadata_ro_entry_t role{}, vendor{}, scaler{};
-    if (find_camera_metadata_ro_entry(source, roleTag, &role) || role.type != TYPE_INT32 ||
-        role.count != 1 || role.data.i32[0] != kOfflineCameraRole ||
-        find_camera_metadata_ro_entry(source, vendorStreamTag, &vendor) ||
-        vendor.type != TYPE_INT32 || vendor.count % kStreamFields ||
-        find_camera_metadata_ro_entry(source, kStreamTag, &scaler) ||
-        scaler.type != TYPE_INT32 || scaler.count % kStreamFields) {
-        return result;
+    std::vector<Stream> candidates;
+    if (role.data.i32[0] == kOfflineCameraRole &&
+        has(ANDROID_REQUEST_AVAILABLE_CAPABILITIES_SYSTEM_CAMERA)) {
+        const auto vendor = vendorEntry(source, "xiaomi.scaler", "availableStreamConfigurations");
+        if (vendor.type != TYPE_INT32 || vendor.count % kStreamFields) return result;
+        for (size_t i = 0; i < vendor.count; i += kStreamFields) {
+            const auto* row = vendor.data.i32 + i;
+            if (row[0] == HAL_PIXEL_FORMAT_RAW16 && row[1] > 0 && row[2] > 0 && row[3] == kOutput) {
+                candidates.push_back({row[0], row[1], row[2], row[3]});
+            }
+        }
+    } else if (role.data.i32[0] == kSatCameraRole &&
+               has(ANDROID_REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)) {
+        const auto enabled = vendorEntry(source, "com.xiaomi.camera.satmap", "isSupported");
+        const auto sizes = vendorEntry(source, "com.xiaomi.camera.satmap", "supportSize");
+        if (enabled.type != TYPE_BYTE || enabled.count != 1 || !enabled.data.u8[0] ||
+            sizes.type != TYPE_INT32 || sizes.count % 2) return result;
+        // Keep the zoom map SurfaceTexture at a size CamX recognizes.
+        for (size_t i = 0; i < sizes.count; i += 2) {
+            const auto* size = sizes.data.i32 + i;
+            if (size[0] > 0 && size[1] > 0) {
+                candidates.push_back(
+                    {HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED, size[0], size[1], kOutput});
+            }
+        }
     }
 
     std::vector<Stream> added;
-    for (size_t i = 0; i < vendor.count; i += kStreamFields) {
-        const auto* tuple = vendor.data.i32 + i;
-        if (tuple[0] != HAL_PIXEL_FORMAT_RAW16 || tuple[1] <= 0 ||
-            tuple[2] <= 0 || tuple[3] != kOutput) continue;
-        const Stream stream{tuple[0], tuple[1], tuple[2], tuple[3]};
+    for (const auto& stream : candidates) {
         bool listed = false;
         for (size_t j = 0; j < scaler.count; j += kStreamFields) {
             if (std::equal(stream.begin(), stream.end(), scaler.data.i32 + j)) {
@@ -99,10 +107,12 @@ Metadata normalize(const camera_metadata_t* source) {
         result.reset();
         return result;
     }
-    for (const auto& stream : added) ALOGI("Offline camera: advertise RAW16 %dx%d", stream[1], stream[2]);
+    for (const auto& stream : added) {
+        ALOGI("Camera role %d: advertise %#x %dx%d", role.data.i32[0], stream[0],
+              stream[1], stream[2]);
+    }
     return result;
 }
-
 
 }  // namespace
 
